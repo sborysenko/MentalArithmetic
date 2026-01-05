@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+    <title>Симулятор ментальної арифметики</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+        h2 {
+            color: #2d3748;
+            margin-bottom: 20px;
+        }
+        p {
+            color: #718096;
+            margin: 10px 0;
+        }
+        #problem {
+            font-size: 32px;
+            font-weight: bold;
+            color: #1a202c;
+            margin: 30px 0;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+        }
+        input {
+            font-size: 24px;
+            padding: 15px;
+            width: 120px;
+            text-align: center;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            margin: 20px 0;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        button {
+            font-size: 18px;
+            padding: 15px 30px;
+            margin: 10px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: 500;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        #score, #final-score {
+            font-size: 20px;
+            margin: 20px 0;
+            color: #4a5568;
+        }
+        #feedback {
+            font-size: 24px;
+            font-weight: bold;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+        #start-screen, #game-screen, #end-screen {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Симулятор ментальної арифметики</h1>
+        <div id="start-screen">
+            <p>Практикуйте додавання, віднімання, множення та ділення в межах 100.</p>
+            <p>Кожен раунд має 20 завдань.</p>
+            <button id="start-btn">Почати раунд</button>
+        </div>
+        <div id="game-screen" style="display:none;">
+            <div id="progress"></div>
+            <div id="problem"></div>
+            <input type="number" id="answer" />
+            <br>
+            <button id="submit-btn">Надіслати відповідь</button>
+            <div id="feedback"></div>
+            <div id="score"></div>
+        </div>
+        <div id="end-screen" style="display:none;">
+            <h2>Раунд завершено</h2>
+            <div id="final-score"></div>
+            <div id="incorrect-list"></div>
+            <button id="restart-btn">Почати новий раунд</button>
+        </div>
+    </div>
+    <script>
+        const operations = ['add', 'sub', 'mul', 'div'];
+        let problems = [];
+        let currentIndex = 0;
+        let correct = 0;
+        let incorrect = 0;
+        let incorrectList = [];
+        let startTime;
+
+        function generateProblem(op) {
+            let a, b, question, answer;
+            switch (op) {
+                case 'add':
+                    a = Math.floor(Math.random() * 100);
+                    b = Math.floor(Math.random() * (101 - a));
+                    question = `${a} + ${b}`;
+                    answer = a + b;
+                    break;
+                case 'sub':
+                    a = Math.floor(Math.random() * 100);
+                    b = Math.floor(Math.random() * (a + 1));
+                    question = `${a} - ${b}`;
+                    answer = a - b;
+                    break;
+                case 'mul':
+                    a = Math.floor(Math.random() * 99) + 1;
+                    b = Math.floor(Math.random() * 9) + 1;
+                    question = `${a} × ${b}`;
+                    answer = a * b;
+                    break;
+                case 'div':
+                    b = Math.floor(Math.random() * 9) + 1;
+                    let maxQuot = Math.floor(99 / b);
+                    let quotient = Math.floor(Math.random() * maxQuot) + 1;
+                    a = b * quotient;
+                    question = `${a} ÷ ${b}`;
+                    answer = quotient;
+                    break;
+            }
+            return { question, answer };
+        }
+
+        function startRound() {
+            problems = [];
+            for (let i = 0; i < 20; i++) {
+                let op = operations[Math.floor(Math.random() * 4)];
+                problems.push(generateProblem(op));
+            }
+            currentIndex = 0;
+            correct = 0;
+            incorrect = 0;
+            incorrectList = [];
+            startTime = Date.now();
+            showProblem();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            document.getElementById('end-screen').style.display = 'none';
+            document.getElementById('answer').focus();
+        }
+
+        function showProblem() {
+            document.getElementById('progress').textContent = `${currentIndex + 1} з 20`;
+            document.getElementById('problem').textContent = problems[currentIndex].question + ' = ?';
+            document.getElementById('answer').value = '';
+            document.getElementById('score').textContent = `Правильні: ${correct}, Неправильні: ${incorrect}`;
+            document.getElementById('answer').focus();
+        }
+
+        function submitAnswer() {
+            let userAns = parseInt(document.getElementById('answer').value);
+            let isCorrect = userAns === problems[currentIndex].answer;
+            let feedback = document.getElementById('feedback');
+            if (isCorrect) {
+                correct++;
+                feedback.textContent = 'Правильно!';
+                feedback.style.backgroundColor = '#d4edda';
+                feedback.style.color = '#155724';
+            } else {
+                incorrect++;
+                incorrectList.push({
+                    question: problems[currentIndex].question,
+                    userAns: userAns,
+                    correctAns: problems[currentIndex].answer
+                });
+                feedback.textContent = 'Неправильно!';
+                feedback.style.backgroundColor = '#f8d7da';
+                feedback.style.color = '#721c24';
+            }
+            feedback.style.display = 'block';
+            currentIndex++;
+            if (currentIndex < 20) {
+                showProblem();
+            } else {
+                endRound();
+            }
+        }
+
+        function endRound() {
+            let timeTaken = Math.round((Date.now() - startTime) / 1000);
+            document.getElementById('final-score').textContent = `Правильні: ${correct}, Неправильні: ${incorrect}, Час: ${timeTaken} секунд`;
+            let listHtml = '';
+            if (incorrectList.length > 0) {
+                listHtml = '<h3>Неправильні відповіді:</h3><ul>';
+                for (let item of incorrectList) {
+                    listHtml += `<li>${item.question} = ${item.correctAns} (ви відповіли: ${item.userAns})</li>`;
+                }
+                listHtml += '</ul>';
+            }
+            document.getElementById('incorrect-list').innerHTML = listHtml;
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'block';
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startRound);
+        document.getElementById('submit-btn').addEventListener('click', submitAnswer);
+        document.getElementById('restart-btn').addEventListener('click', startRound);
+        document.getElementById('answer').addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                submitAnswer();
+            }
+        });
+    </script>
+</body>
+</html>
