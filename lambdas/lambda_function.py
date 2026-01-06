@@ -2,6 +2,7 @@ import json
 import logging
 from login import login
 from end_round import end_round
+from admin import admin
 
 # Set up logging
 logger = logging.getLogger()
@@ -60,6 +61,10 @@ def lambda_handler(event, context):
     elif operation == 'END_ROUND':
         response = end_round(data)
         logger.info(f"Successfully processed END_ROUND request. Response: {response}")
+        return response
+    elif operation == 'ADMIN':
+        response = admin(data)
+        logger.info(f"Successfully processed ADMIN request. Response: {response}")
         return response
     else:
         # Default response for other operations or no operation

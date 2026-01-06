@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+    <title>Адмін панель</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 1400px;
+            width: 100%;
+            display: flex;
+            gap: 20px;
+        }
+        .sidebar {
+            flex: 0 0 250px;
+            border-right: 1px solid #e2e8f0;
+            padding-right: 20px;
+        }
+        .right-panel {
+            flex: 0 0 600px;
+            padding-left: 20px;
+        }
+        h1 {
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+        h2 {
+            color: #2d3748;
+            margin-bottom: 20px;
+        }
+        .user-list {
+            list-style: none;
+            padding: 0;
+        }
+        .user-list li {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .user-list li:hover {
+            background-color: #f7fafc;
+        }
+        .user-list li.selected {
+            background-color: #e2e8f0;
+        }
+        .user-list li:last-child {
+            border-bottom: none;
+        }
+        button {
+            font-size: 18px;
+            padding: 15px 30px;
+            margin: 10px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: 500;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .error-panel {
+            margin-top: 20px;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            max-width: 1400px;
+            width: 100%;
+            display: none;
+            color: #d32f2f;
+            border: 1px solid #e2e8f0;
+        }
+        .sessions-table-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-top: 20px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        th, td {
+            border: 1px solid #e2e8f0;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        th:nth-child(1) {
+            width: 20%;
+        }
+        th:nth-child(6) {
+            width: 40%;
+        }
+        th:nth-child(2) {
+            width: 15%;
+        }
+        th:nth-child(3), th:nth-child(4), th:nth-child(5) {
+            width: 10%;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        td ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        td li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h2>Список користувачів</h2>
+            <ul id="user-list" class="user-list">
+                <!-- Users will be loaded here -->
+            </ul>
+        </div>
+        <div class="right-panel">
+            <h2>Сесії користувача</h2>
+            <div id="user-sessions" style="display:none;"></div>
+        </div>
+    </div>
+    <div id="error-panel" class="error-panel"></div>
+    <script>
+        let users = [];
+
+        async function loadUsers() {
+            try {
+                const response = await fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        operation: 'ADMIN',
+                        content: {
+                            operation: 'LIST_USERS',
+                            content: {}
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to load users');
+                }
+
+                users = await response.json();
+                const userList = document.getElementById('user-list');
+
+                if (Array.isArray(users)) {
+                    users.forEach((user, index) => {
+                        const li = document.createElement('li');
+                        li.textContent = user.name || 'Невідомий користувач';
+                        li.dataset.id = user.id || '';
+                        li.dataset.index = index;
+                        li.addEventListener('click', selectUser);
+                        userList.appendChild(li);
+                    });
+                } else {
+                    userList.innerHTML = '<li>Немає користувачів</li>';
+                }
+            } catch (error) {
+                console.error('Error loading users:', error);
+                const errorPanel = document.getElementById('error-panel');
+                errorPanel.innerHTML = 'Помилка завантаження користувачів';
+                errorPanel.style.display = 'block';
+            }
+        }
+
+        async function selectUser(event) {
+            const li = event.target;
+            const userId = li.dataset.id;
+            const userName = li.textContent;
+
+            // Hide error messages
+            const errorPanel = document.getElementById('error-panel');
+            errorPanel.style.display = 'none';
+
+            // Remove selected class from all
+            document.querySelectorAll('.user-list li').forEach(item => item.classList.remove('selected'));
+            // Add to current
+            li.classList.add('selected');
+
+            try {
+                const response = await fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        operation: 'ADMIN',
+                        content: {
+                            operation: 'USER_DETAILS',
+                            content: {
+                                user_id: userId,
+                                user_name: userName
+                            }
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to load user details');
+                }
+
+                const data = await response.json();
+
+                // Display sessions
+                const sessionsDiv = document.getElementById('user-sessions');
+                if (data.sessions && data.sessions.length > 0) {
+                    const container = document.createElement('div');
+                    container.className = 'sessions-table-container';
+                    const table = document.createElement('table');
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Тривалість (с)</th>
+                                <th>Всього</th>
+                                <th>Правильних</th>
+                                <th>Неправильних</th>
+                                <th>Список неправильних прикладів</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.sessions.map(session => `
+                                <tr>
+                                    <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
+                                    <td>${session.duration}</td>
+                                    <td>${session.total_answers}</td>
+                                    <td>${session.correct_answers}</td>
+                                    <td>${session.wrong_answers}</td>
+                                    <td>${session.wrong_answers_list && session.wrong_answers_list.length > 0 ? `<ul>${session.wrong_answers_list.map(wrong => `<li>${wrong.question}: ${wrong.userAns} (правильно: ${wrong.correctAns})</li>`).join('')}</ul>` : ''}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    `;
+                    container.appendChild(table);
+                    sessionsDiv.innerHTML = '';
+                    sessionsDiv.appendChild(container);
+                } else {
+                    sessionsDiv.innerHTML = '<p>Немає сесій</p>';
+                }
+                sessionsDiv.style.display = 'block';
+            } catch (error) {
+                console.error('Error loading user details:', error);
+                const errorPanel = document.getElementById('error-panel');
+                errorPanel.innerHTML = 'Помилка завантаження деталей користувача';
+                errorPanel.style.display = 'block';
+                const sessionsDiv = document.getElementById('user-sessions');
+                sessionsDiv.style.display = 'none';
+            }
+        }
+
+        // Load users on page load
+        loadUsers();
+    </script>
+</body>
+</html>
