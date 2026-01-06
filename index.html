@@ -106,6 +106,18 @@
 <body>
     <div class="container">
         <h1>Симулятор ментальної арифметики</h1>
+        <div id="login-screen" style="display:none;">
+            <h2>Введіть ваше ім'я</h2>
+            <input type="text" id="user-name" placeholder="Ім'я" />
+            <br>
+            <button id="login-btn">Увійти</button>
+        </div>
+        <div id="error-screen" style="display:none;">
+            <h2>Помилка входу</h2>
+            <p>Не вдалося увійти. Спробуйте ще раз або продовжуйте анонімно.</p>
+            <button id="try-again-btn">Спробувати ще раз</button>
+            <button id="anonymous-btn">Продовжити анонімно</button>
+        </div>
         <div id="start-screen">
             <p>Практикуйте додавання, віднімання, множення та ділення в межах 100.</p>
             <p>Кожен раунд має 20 завдань.</p>
@@ -129,12 +141,44 @@
     </div>
     <script>
         const operations = ['add', 'sub', 'mul', 'div'];
+        const PROBLEMS_PER_ROUND = 20;
         let problems = [];
         let currentIndex = 0;
         let correct = 0;
         let incorrect = 0;
         let incorrectList = [];
         let startTime;
+        let userName, userId;
+
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        function showLoginScreen() {
+            document.getElementById('login-screen').style.display = 'block';
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'none';
+            document.getElementById('error-screen').style.display = 'none';
+        }
+
+        function showStartScreen() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'block';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'none';
+            document.getElementById('error-screen').style.display = 'none';
+        }
+
+        function showErrorScreen() {
+            document.getElementById('error-screen').style.display = 'block';
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'none';
+        }
 
         function generateProblem(op) {
             let a, b, question, answer;
@@ -171,7 +215,7 @@
 
         function startRound() {
             problems = [];
-            for (let i = 0; i < 20; i++) {
+            for (let i = 0; i < PROBLEMS_PER_ROUND; i++) {
                 let op = operations[Math.floor(Math.random() * 4)];
                 problems.push(generateProblem(op));
             }
@@ -188,7 +232,7 @@
         }
 
         function showProblem() {
-            document.getElementById('progress').textContent = `${currentIndex + 1} з 20`;
+            document.getElementById('progress').textContent = `${currentIndex + 1} з ${PROBLEMS_PER_ROUND}`;
             document.getElementById('problem').textContent = problems[currentIndex].question + ' = ?';
             document.getElementById('answer').value = '';
             document.getElementById('score').textContent = `Правильні: ${correct}, Неправильні: ${incorrect}`;
@@ -217,7 +261,7 @@
             }
             feedback.style.display = 'block';
             currentIndex++;
-            if (currentIndex < 20) {
+            if (currentIndex < PROBLEMS_PER_ROUND) {
                 showProblem();
             } else {
                 endRound();
@@ -238,6 +282,47 @@
             document.getElementById('incorrect-list').innerHTML = listHtml;
             document.getElementById('game-screen').style.display = 'none';
             document.getElementById('end-screen').style.display = 'block';
+
+            // Send round statistics to external REST API only if not anonymous
+            if (window.USER_ID) {
+                const stats = {
+                    user_id: window.USER_ID,
+                    start_time: new Date(startTime).toISOString(),
+                    user_name: window.USER_NAME,
+                    duration: timeTaken,
+                    total_answers: PROBLEMS_PER_ROUND,
+                    correct_answers: correct,
+                    wrong_answers: incorrect,
+                    wrong_answers_list: incorrectList
+                };
+                fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        operation: "END_ROUND",
+                        content: stats
+                    })
+                }).then(response => {
+                    if (!response.ok) {
+                        console.error('Failed to send round statistics:', response.statusText);
+                    }
+                }).catch(error => {
+                    console.error('Error sending round statistics:', error);
+                });
+            }
+        }
+
+
+        userName = localStorage.getItem('userName') || getCookie('userName');
+        userId = localStorage.getItem('userId') || getCookie('userId');
+        if (userName && userId) {
+            window.USER_NAME = userName;
+            window.USER_ID = userId;
+            showStartScreen();
+        } else {
+            showLoginScreen();
         }
 
         document.getElementById('start-btn').addEventListener('click', startRound);
@@ -247,6 +332,53 @@
             if (event.key === 'Enter') {
                 submitAnswer();
             }
+        });
+
+        document.getElementById('login-btn').addEventListener('click', function() {
+            const name = document.getElementById('user-name').value.trim();
+            if (!name) return;
+            fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    operation: "LOGIN",
+                    content: name
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Login failed');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data || !data.name || !data.id) {
+                    throw new Error('Invalid login response');
+                }
+                localStorage.setItem('userName', data.name);
+                localStorage.setItem('userId', data.id);
+                document.cookie = `userName=${data.name}; path=/; max-age=31536000; SameSite=Lax`;
+                document.cookie = `userId=${data.id}; path=/; max-age=31536000; SameSite=Lax`;
+                window.USER_NAME = data.name;
+                window.USER_ID = data.id;
+                showStartScreen();
+            })
+            .catch(error => {
+                console.error('Login failed:', error);
+                showErrorScreen();
+            });
+        });
+
+        document.getElementById('anonymous-btn').addEventListener('click', function() {
+            window.USER_ID = undefined;
+            window.USER_NAME = undefined;
+            showStartScreen();
+        });
+
+        document.getElementById('try-again-btn').addEventListener('click', function() {
+            showLoginScreen();
         });
     </script>
 </body>
