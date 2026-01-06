@@ -122,13 +122,13 @@
         th:nth-child(1) {
             width: 20%;
         }
-        th:nth-child(6) {
+        th:nth-child(5) {
             width: 40%;
         }
         th:nth-child(2) {
             width: 15%;
         }
-        th:nth-child(3), th:nth-child(4), th:nth-child(5) {
+        th:nth-child(3), th:nth-child(4) {
             width: 10%;
         }
         tr:nth-child(even) {
@@ -140,6 +140,53 @@
         }
         td li {
             margin-bottom: 4px;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                flex-direction: column;
+                padding: 20px;
+                gap: 20px;
+            }
+            .sidebar {
+                flex: none;
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+                padding-right: 0;
+                padding-bottom: 20px;
+            }
+            .right-panel {
+                flex: none;
+                width: 100%;
+                padding-left: 0;
+                padding-top: 20px;
+            }
+            .sessions-table-container {
+                padding: 10px;
+                margin-top: 10px;
+            }
+            table {
+                font-size: 14px;
+                min-width: 100%;
+            }
+            th, td {
+                padding: 8px 4px;
+            }
+            th {
+                font-size: 12px;
+            }
+            h1, h2 {
+                font-size: 20px;
+            }
+            button {
+                font-size: 16px;
+                padding: 12px 20px;
+            }
         }
     </style>
 </head>
@@ -252,7 +299,6 @@
                             <tr>
                                 <th>Дата</th>
                                 <th>Тривалість (с)</th>
-                                <th>Всього</th>
                                 <th>Правильних</th>
                                 <th>Неправильних</th>
                                 <th>Список неправильних прикладів</th>
@@ -263,7 +309,6 @@
                                 <tr>
                                     <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
                                     <td>${session.duration}</td>
-                                    <td>${session.total_answers}</td>
                                     <td>${session.correct_answers}</td>
                                     <td>${session.wrong_answers}</td>
                                     <td>${session.wrong_answers_list && session.wrong_answers_list.length > 0 ? `<ul>${session.wrong_answers_list.map(wrong => `<li>${wrong.question}: ${wrong.userAns} (правильно: ${wrong.correctAns})</li>`).join('')}</ul>` : ''}</td>
