@@ -101,6 +101,13 @@
         #start-screen, #game-screen, #end-screen {
             margin-top: 20px;
         }
+        .completed-rounds {
+            font-size: 14px;
+            color: #a0aec0;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
     </style>
 </head>
 <body>
@@ -122,6 +129,7 @@
             <p>Практикуйте додавання, віднімання, множення та ділення в межах 100.</p>
             <p>Кожен раунд має 20 завдань.</p>
             <button id="start-btn">Почати раунд</button>
+            <div class="completed-rounds">Завершено раундів: <span id="start-completed-rounds">0</span></div>
         </div>
         <div id="game-screen" style="display:none;">
             <div id="progress"></div>
@@ -131,12 +139,14 @@
             <button id="submit-btn">Надіслати відповідь</button>
             <div id="feedback"></div>
             <div id="score"></div>
+            <div class="completed-rounds">Завершено раундів: <span id="game-completed-rounds">0</span></div>
         </div>
         <div id="end-screen" style="display:none;">
             <h2>Раунд завершено</h2>
             <div id="final-score"></div>
             <div id="incorrect-list"></div>
             <button id="restart-btn">Почати новий раунд</button>
+            <div class="completed-rounds">Завершено раундів: <span id="end-completed-rounds">0</span></div>
         </div>
     </div>
     <script>
@@ -149,6 +159,46 @@
         let incorrectList = [];
         let startTime;
         let userName, userId;
+        let completedRounds = 0;
+
+        function updateCompletedRoundsDisplay() {
+            document.getElementById('start-completed-rounds').textContent = completedRounds;
+            document.getElementById('game-completed-rounds').textContent = completedRounds;
+            document.getElementById('end-completed-rounds').textContent = completedRounds;
+        }
+
+        function loadCompletedRounds() {
+            if (!window.USER_ID) {
+                completedRounds = 0;
+                updateCompletedRoundsDisplay();
+                return;
+            }
+            fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    operation: "ADMIN",
+                    content: {
+                        operation: "GET_ROUNDS",
+                        content: {
+                            user_id: window.USER_ID
+                        }
+                    }
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                completedRounds = data.rounds || 0;
+                updateCompletedRoundsDisplay();
+            })
+            .catch(error => {
+                console.error('Failed to load rounds count:', error);
+                completedRounds = 0;
+                updateCompletedRoundsDisplay();
+            });
+        }
 
         function getCookie(name) {
             const value = `; ${document.cookie}`;
@@ -185,25 +235,25 @@
             switch (op) {
                 case 'add':
                     a = Math.floor(Math.random() * 100);
-                    b = Math.floor(Math.random() * (101 - a));
+                    b = Math.floor(Math.random() * (100 - a)) + 1; // 1 to 100-a, exclude 0
                     question = `${a} + ${b}`;
                     answer = a + b;
                     break;
                 case 'sub':
-                    a = Math.floor(Math.random() * 100);
-                    b = Math.floor(Math.random() * (a + 1));
+                    a = Math.floor(Math.random() * 99) + 1; // 1-99 to allow subtraction
+                    b = Math.floor(Math.random() * a) + 1; // 1 to a, exclude 0 and a
                     question = `${a} - ${b}`;
                     answer = a - b;
                     break;
                 case 'mul':
-                    a = Math.floor(Math.random() * 99) + 1;
-                    b = Math.floor(Math.random() * 9) + 1;
+                    b = Math.floor(Math.random() * 9) + 2; // 2-10, exclude 1
+                    a = Math.floor(Math.random() * Math.floor(100 / b)) + 1;
                     question = `${a} × ${b}`;
                     answer = a * b;
                     break;
                 case 'div':
-                    b = Math.floor(Math.random() * 9) + 1;
-                    let maxQuot = Math.floor(99 / b);
+                    b = Math.floor(Math.random() * 9) + 2; // 2-10, exclude 1
+                    let maxQuot = Math.floor(100 / b);
                     let quotient = Math.floor(Math.random() * maxQuot) + 1;
                     a = b * quotient;
                     question = `${a} ÷ ${b}`;
@@ -225,6 +275,7 @@
             incorrectList = [];
             startTime = Date.now();
             showProblem();
+            document.getElementById('feedback').style.display = 'none';
             document.getElementById('start-screen').style.display = 'none';
             document.getElementById('game-screen').style.display = 'block';
             document.getElementById('end-screen').style.display = 'none';
@@ -308,9 +359,13 @@
                     if (!response.ok) {
                         console.error('Failed to send round statistics:', response.statusText);
                     }
+                    loadCompletedRounds();
                 }).catch(error => {
                     console.error('Error sending round statistics:', error);
                 });
+            } else {
+                completedRounds++;
+                updateCompletedRoundsDisplay();
             }
         }
 
@@ -320,8 +375,10 @@
         if (userName && userId) {
             window.USER_NAME = userName;
             window.USER_ID = userId;
+            loadCompletedRounds();
             showStartScreen();
         } else {
+            updateCompletedRoundsDisplay();
             showLoginScreen();
         }
 
@@ -363,6 +420,7 @@
                 document.cookie = `userId=${data.id}; path=/; max-age=31536000; SameSite=Lax`;
                 window.USER_NAME = data.name;
                 window.USER_ID = data.id;
+                loadCompletedRounds();
                 showStartScreen();
             })
             .catch(error => {

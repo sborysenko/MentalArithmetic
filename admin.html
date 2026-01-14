@@ -141,6 +141,33 @@
         td li {
             margin-bottom: 4px;
         }
+        .sessions-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .sessions-header h2 {
+            margin: 0;
+        }
+        .date-nav {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .date-nav button {
+            font-size: 16px;
+            padding: 8px 12px;
+            margin: 0;
+            min-width: 40px;
+        }
+        .date-nav .current-date {
+            font-size: 16px;
+            font-weight: 500;
+            color: #4a5568;
+            min-width: 120px;
+            text-align: center;
+        }
 
         /* Mobile responsiveness */
         @media (max-width: 768px) {
@@ -199,13 +226,87 @@
             </ul>
         </div>
         <div class="right-panel">
-            <h2>Сесії користувача</h2>
+            <div class="sessions-header">
+                <h2>Сесії користувача</h2>
+                <div class="date-nav" id="date-nav" style="display:none;">
+                    <button id="prev-date">&larr;</button>
+                    <span class="current-date" id="current-date"></span>
+                    <button id="next-date">&rarr;</button>
+                </div>
+            </div>
             <div id="user-sessions" style="display:none;"></div>
         </div>
     </div>
     <div id="error-panel" class="error-panel"></div>
     <script>
         let users = [];
+        let allSessions = [];
+        let selectedDate = new Date();
+        selectedDate.setHours(0, 0, 0, 0);
+
+        function formatDate(date) {
+            return date.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function updateDateDisplay() {
+            document.getElementById('current-date').textContent = formatDate(selectedDate);
+        }
+
+        function filterSessionsByDate(sessions, date) {
+            const startOfDay = new Date(date);
+            startOfDay.setHours(0, 0, 0, 0);
+            const endOfDay = new Date(date);
+            endOfDay.setHours(23, 59, 59, 999);
+
+            return sessions.filter(session => {
+                const sessionDate = new Date(session.round_date * 1000);
+                return sessionDate >= startOfDay && sessionDate <= endOfDay;
+            });
+        }
+
+        function renderSessions(sessions) {
+            const sessionsDiv = document.getElementById('user-sessions');
+            if (sessions.length > 0) {
+                const container = document.createElement('div');
+                container.className = 'sessions-table-container';
+                const table = document.createElement('table');
+                table.innerHTML = `
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Тривалість</th>
+                            <th>Правильних</th>
+                            <th>Неправильних</th>
+                            <th>Список неправильних прикладів</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${sessions.map(session => `
+                            <tr>
+                                <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
+                                <td>${Math.floor(session.duration / 60)}:${(session.duration % 60).toString().padStart(2, '0')}</td>
+                                <td>${session.correct_answers}</td>
+                                <td>${session.wrong_answers}</td>
+                                <td>${session.wrong_answers_list && session.wrong_answers_list.length > 0 ? `<ul>${session.wrong_answers_list.map(wrong => `<li>${wrong.question}: ${wrong.userAns} (правильно: ${wrong.correctAns})</li>`).join('')}</ul>` : ''}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                `;
+                container.appendChild(table);
+                sessionsDiv.innerHTML = '';
+                sessionsDiv.appendChild(container);
+            } else {
+                sessionsDiv.innerHTML = '<p>Немає сесій за цей день</p>';
+            }
+            sessionsDiv.style.display = 'block';
+        }
+
+        function changeDate(delta) {
+            selectedDate.setDate(selectedDate.getDate() + delta);
+            updateDateDisplay();
+            const filteredSessions = filterSessionsByDate(allSessions, selectedDate);
+            renderSessions(filteredSessions);
+        }
 
         async function loadUsers() {
             try {
@@ -288,41 +389,20 @@
 
                 const data = await response.json();
 
-                // Display sessions
-                const sessionsDiv = document.getElementById('user-sessions');
-                if (data.sessions && data.sessions.length > 0) {
-                    const container = document.createElement('div');
-                    container.className = 'sessions-table-container';
-                    const table = document.createElement('table');
-                    table.innerHTML = `
-                        <thead>
-                            <tr>
-                                <th>Дата</th>
-                                <th>Тривалість (с)</th>
-                                <th>Правильних</th>
-                                <th>Неправильних</th>
-                                <th>Список неправильних прикладів</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${data.sessions.map(session => `
-                                <tr>
-                                    <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
-                                    <td>${session.duration}</td>
-                                    <td>${session.correct_answers}</td>
-                                    <td>${session.wrong_answers}</td>
-                                    <td>${session.wrong_answers_list && session.wrong_answers_list.length > 0 ? `<ul>${session.wrong_answers_list.map(wrong => `<li>${wrong.question}: ${wrong.userAns} (правильно: ${wrong.correctAns})</li>`).join('')}</ul>` : ''}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    `;
-                    container.appendChild(table);
-                    sessionsDiv.innerHTML = '';
-                    sessionsDiv.appendChild(container);
-                } else {
-                    sessionsDiv.innerHTML = '<p>Немає сесій</p>';
-                }
-                sessionsDiv.style.display = 'block';
+                // Store all sessions
+                allSessions = data.sessions || [];
+
+                // Reset to today's date
+                selectedDate = new Date();
+                selectedDate.setHours(0, 0, 0, 0);
+                updateDateDisplay();
+
+                // Show date navigation
+                document.getElementById('date-nav').style.display = 'flex';
+
+                // Filter and display sessions for today
+                const filteredSessions = filterSessionsByDate(allSessions, selectedDate);
+                renderSessions(filteredSessions);
             } catch (error) {
                 console.error('Error loading user details:', error);
                 const errorPanel = document.getElementById('error-panel');
@@ -332,6 +412,10 @@
                 sessionsDiv.style.display = 'none';
             }
         }
+
+        // Date navigation event listeners
+        document.getElementById('prev-date').addEventListener('click', () => changeDate(-1));
+        document.getElementById('next-date').addEventListener('click', () => changeDate(1));
 
         // Load users on page load
         loadUsers();

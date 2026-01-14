@@ -2,6 +2,7 @@ import json
 import logging
 import boto3
 import time
+from datetime import datetime, timezone
 from decimal import Decimal
 from boto3.dynamodb.conditions import Key
 
@@ -24,6 +25,8 @@ def admin(data):
         return list_users()
     elif operation == 'USER_DETAILS':
         return user_details(content.get('content', {}))
+    elif operation == 'GET_ROUNDS':
+        return get_rounds(content.get('content', {}))
     else:
         return {
             'statusCode': 400,
@@ -155,6 +158,64 @@ def user_details(inner_content):
                 'Content-Type': 'application/json'
             },
             'body': json.dumps({'error': 'Failed to get user details'})
+        }
+
+def get_rounds(inner_content):
+    """
+    Get the number of completed rounds today for a specific user.
+
+    Args:
+        inner_content (dict): Contains user_id.
+
+    Returns:
+        dict: Response with status code and body containing rounds count.
+    """
+    logger.info("Getting today's rounds count")
+    user_id = inner_content.get('user_id')
+    if not user_id:
+        return {
+            'statusCode': 400,
+            'headers': {
+                'Content-Type': 'application/json'
+            },
+            'body': json.dumps({'error': 'user_id is required'})
+        }
+
+    dynamodb = boto3.resource('dynamodb')
+    results_table = dynamodb.Table('math_results')
+
+    try:
+        # Calculate start of today (midnight UTC) as Unix timestamp
+        now = datetime.now(timezone.utc)
+        start_of_today = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+        start_of_today_ts = int(start_of_today.timestamp())
+        now_ts = int(now.timestamp())
+
+        # Query rounds for today
+        response = results_table.query(
+            KeyConditionExpression=
+                Key("user_id").eq(user_id) &
+                Key("round_date").between(start_of_today_ts, now_ts),
+            Select='COUNT'
+        )
+
+        rounds_count = response.get('Count', 0)
+
+        return {
+            'statusCode': 200,
+            'headers': {
+                'Content-Type': 'application/json'
+            },
+            'body': json.dumps({'rounds': rounds_count})
+        }
+    except Exception as e:
+        logger.error(f"Failed to get rounds count: {e}")
+        return {
+            'statusCode': 500,
+            'headers': {
+                'Content-Type': 'application/json'
+            },
+            'body': json.dumps({'error': 'Failed to get rounds count'})
         }
 
 def convert_decimals(obj):
