@@ -84,6 +84,22 @@
         button:active {
             transform: translateY(0);
         }
+        .btn-icon {
+            background: transparent;
+            color: #a0aec0;
+            border: 1px solid #e2e8f0;
+            font-size: 14px;
+            padding: 6px 10px;
+            margin: 0;
+            min-width: auto;
+        }
+        .btn-icon:hover {
+            color: #667eea;
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+            box-shadow: none;
+            transform: none;
+        }
         #score, #final-score {
             font-size: 20px;
             margin: 20px 0;
@@ -102,11 +118,20 @@
             margin-top: 20px;
         }
         .completed-rounds {
+            position: relative;
             font-size: 14px;
             color: #a0aec0;
             margin-top: 20px;
             padding-top: 15px;
             border-top: 1px solid #e2e8f0;
+            text-align: center;
+        }
+        .completed-rounds .btn-icon {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-top: 7px;
         }
     </style>
 </head>
@@ -127,9 +152,12 @@
         </div>
         <div id="start-screen">
             <p>Практикуйте додавання, віднімання, множення та ділення в межах 100.</p>
-            <p>Кожен раунд має 20 завдань.</p>
+            <p>Кожен раунд має 25 завдань.</p>
             <button id="start-btn">Почати раунд</button>
-            <div class="completed-rounds">Завершено раундів: <span id="start-completed-rounds">0</span></div>
+            <div class="completed-rounds">
+                Завершено раундів: <span id="start-completed-rounds">0</span>
+                <button id="switch-user-start-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+            </div>
         </div>
         <div id="game-screen" style="display:none;">
             <div id="progress"></div>
@@ -146,12 +174,15 @@
             <div id="final-score"></div>
             <div id="incorrect-list"></div>
             <button id="restart-btn">Почати новий раунд</button>
-            <div class="completed-rounds">Завершено раундів: <span id="end-completed-rounds">0</span></div>
+            <div class="completed-rounds">
+                Завершено раундів: <span id="end-completed-rounds">0</span>
+                <button id="switch-user-end-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+            </div>
         </div>
     </div>
     <script>
         const operations = ['add', 'sub', 'mul', 'div'];
-        const PROBLEMS_PER_ROUND = 20;
+        const PROBLEMS_PER_ROUND = 25;
         let problems = [];
         let currentIndex = 0;
         let correct = 0;
@@ -160,6 +191,7 @@
         let startTime;
         let userName, userId;
         let completedRounds = 0;
+        let usedProblems = new Set();
 
         function updateCompletedRoundsDisplay() {
             document.getElementById('start-completed-rounds').textContent = completedRounds;
@@ -183,7 +215,8 @@
                     content: {
                         operation: "GET_ROUNDS",
                         content: {
-                            user_id: window.USER_ID
+                            user_id: window.USER_ID,
+                            timezone_offset: new Date().getTimezoneOffset()
                         }
                     }
                 })
@@ -204,6 +237,23 @@
             const value = `; ${document.cookie}`;
             const parts = value.split(`; ${name}=`);
             if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        function switchUser() {
+            // Clear stored user data
+            localStorage.removeItem('userName');
+            localStorage.removeItem('userId');
+            document.cookie = 'userName=; path=/; max-age=0';
+            document.cookie = 'userId=; path=/; max-age=0';
+            window.USER_NAME = undefined;
+            window.USER_ID = undefined;
+            // Reset rounds count
+            completedRounds = 0;
+            updateCompletedRoundsDisplay();
+            // Clear login input
+            document.getElementById('user-name').value = '';
+            // Show login screen
+            showLoginScreen();
         }
 
         function showLoginScreen() {
@@ -232,39 +282,49 @@
 
         function generateProblem(op) {
             let a, b, question, answer;
-            switch (op) {
-                case 'add':
-                    a = Math.floor(Math.random() * 100);
-                    b = Math.floor(Math.random() * (100 - a)) + 1; // 1 to 100-a, exclude 0
-                    question = `${a} + ${b}`;
-                    answer = a + b;
-                    break;
-                case 'sub':
-                    a = Math.floor(Math.random() * 99) + 1; // 1-99 to allow subtraction
-                    b = Math.floor(Math.random() * a) + 1; // 1 to a, exclude 0 and a
-                    question = `${a} - ${b}`;
-                    answer = a - b;
-                    break;
-                case 'mul':
-                    b = Math.floor(Math.random() * 9) + 2; // 2-10, exclude 1
-                    a = Math.floor(Math.random() * Math.floor(100 / b)) + 1;
-                    question = `${a} × ${b}`;
-                    answer = a * b;
-                    break;
-                case 'div':
-                    b = Math.floor(Math.random() * 9) + 2; // 2-10, exclude 1
-                    let maxQuot = Math.floor(100 / b);
-                    let quotient = Math.floor(Math.random() * maxQuot) + 1;
-                    a = b * quotient;
-                    question = `${a} ÷ ${b}`;
-                    answer = quotient;
-                    break;
-            }
+            let attempts = 0;
+            const maxAttempts = 50;
+
+            do {
+                switch (op) {
+                    case 'add':
+                        a = Math.floor(Math.random() * 97) + 2; // 2-98, exclude 0 and 1
+                        b = Math.floor(Math.random() * (99 - a)) + 2; // 2 to 100-a, exclude 0 and 1
+                        question = `${a} + ${b}`;
+                        answer = a + b;
+                        break;
+                    case 'sub':
+                        a = Math.floor(Math.random() * 96) + 4; // 4-99 to allow meaningful subtraction
+                        b = Math.floor(Math.random() * (a - 3)) + 2; // 2 to a-2, excludes 0, 1 and result 0, 1
+                        question = `${a} - ${b}`;
+                        answer = a - b;
+                        break;
+                    case 'mul':
+                        b = Math.floor(Math.random() * 7) + 2; // 2-8, exclude 1, 10
+                        let maxA = Math.floor(100 / b);
+                        a = Math.floor(Math.random() * (maxA - 1)) + 2; // 2 to maxA, exclude 1
+                        question = `${a} × ${b}`;
+                        answer = a * b;
+                        break;
+                    case 'div':
+                        b = Math.floor(Math.random() * 8) + 2; // 2-9, exclude 1, 10
+                        let maxQuot = Math.floor(100 / b);
+                        let quotient = Math.floor(Math.random() * (maxQuot - 1)) + 2; // 2 to maxQuot, exclude 1
+                        a = b * quotient;
+                        question = `${a} ÷ ${b}`;
+                        answer = quotient;
+                        break;
+                }
+                attempts++;
+            } while (usedProblems.has(question) && attempts < maxAttempts);
+
+            usedProblems.add(question);
             return { question, answer };
         }
 
         function startRound() {
             problems = [];
+            usedProblems.clear();
             for (let i = 0; i < PROBLEMS_PER_ROUND; i++) {
                 let op = operations[Math.floor(Math.random() * 4)];
                 problems.push(generateProblem(op));
@@ -321,7 +381,10 @@
 
         function endRound() {
             let timeTaken = Math.round((Date.now() - startTime) / 1000);
-            document.getElementById('final-score').textContent = `Правильні: ${correct}, Неправильні: ${incorrect}, Час: ${timeTaken} секунд`;
+            let minutes = Math.floor(timeTaken / 60);
+            let seconds = timeTaken % 60;
+            let timeStr = minutes > 0 ? `${minutes} хв ${seconds} сек` : `${seconds} сек`;
+            document.getElementById('final-score').textContent = `Правильні: ${correct}, Неправильні: ${incorrect}, Час: ${timeStr}`;
             let listHtml = '';
             if (incorrectList.length > 0) {
                 listHtml = '<h3>Неправильні відповіді:</h3><ul>';
@@ -385,6 +448,8 @@
         document.getElementById('start-btn').addEventListener('click', startRound);
         document.getElementById('submit-btn').addEventListener('click', submitAnswer);
         document.getElementById('restart-btn').addEventListener('click', startRound);
+        document.getElementById('switch-user-start-btn').addEventListener('click', switchUser);
+        document.getElementById('switch-user-end-btn').addEventListener('click', switchUser);
         document.getElementById('answer').addEventListener('keydown', function(event) {
             if (event.key === 'Enter') {
                 submitAnswer();

@@ -2,7 +2,7 @@ import json
 import logging
 import boto3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from boto3.dynamodb.conditions import Key
 
@@ -165,7 +165,7 @@ def get_rounds(inner_content):
     Get the number of completed rounds today for a specific user.
 
     Args:
-        inner_content (dict): Contains user_id.
+        inner_content (dict): Contains user_id and optional timezone_offset.
 
     Returns:
         dict: Response with status code and body containing rounds count.
@@ -185,11 +185,20 @@ def get_rounds(inner_content):
     results_table = dynamodb.Table('math_results')
 
     try:
-        # Calculate start of today (midnight UTC) as Unix timestamp
-        now = datetime.now(timezone.utc)
-        start_of_today = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
-        start_of_today_ts = int(start_of_today.timestamp())
-        now_ts = int(now.timestamp())
+        # Get timezone offset from client (in minutes, JS getTimezoneOffset() convention)
+        # JS returns positive for west of UTC, negative for east
+        timezone_offset = inner_content.get('timezone_offset', 0)
+
+        # Create timezone object (negate offset because JS convention is opposite)
+        user_tz = timezone(timedelta(minutes=-timezone_offset))
+
+        # Get current time in user's timezone
+        now_local = datetime.now(user_tz)
+
+        # Calculate start of today in user's timezone
+        start_of_today_local = datetime(now_local.year, now_local.month, now_local.day, tzinfo=user_tz)
+        start_of_today_ts = int(start_of_today_local.timestamp())
+        now_ts = int(datetime.now(timezone.utc).timestamp())
 
         # Query rounds for today
         response = results_table.query(
