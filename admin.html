@@ -32,6 +32,8 @@
             flex: 0 0 250px;
             border-right: 1px solid #e2e8f0;
             padding-right: 20px;
+            display: flex;
+            flex-direction: column;
         }
         .right-panel {
             flex: 0 0 600px;
@@ -224,14 +226,15 @@
 <body>
     <div class="container">
         <div class="sidebar">
-            <h2>Список користувачів</h2>
+            <h2 style="margin-top: 0px;">Список користувачів</h2>
             <ul id="user-list" class="user-list">
                 <!-- Users will be loaded here -->
             </ul>
+            <button id="go-simulator-btn" style="margin-top: auto; width: 100%;">До симулятора</button>
         </div>
         <div class="right-panel">
             <div class="sessions-header">
-                <h2>Сесії користувача <span id="selected-user-name"></span></h2>
+                <h2>Сесії користувача <span id="selected-user-name"></span> <span id="session-count" style="font-weight: normal; font-size: 0.8em; color: #718096;"></span></h2>
                 <div class="date-nav" id="date-nav" style="display:none;">
                     <button id="prev-date">&larr;</button>
                     <span class="current-date" id="current-date"></span>
@@ -252,8 +255,18 @@
             return date.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
         }
 
+        function isToday(date) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            return date.getTime() === today.getTime();
+        }
+
         function updateDateDisplay() {
             document.getElementById('current-date').textContent = formatDate(selectedDate);
+            const nextBtn = document.getElementById('next-date');
+            nextBtn.disabled = isToday(selectedDate);
+            nextBtn.style.opacity = isToday(selectedDate) ? '0.5' : '1';
+            nextBtn.style.cursor = isToday(selectedDate) ? 'not-allowed' : 'pointer';
         }
 
         function filterSessionsByDate(sessions, date) {
@@ -270,6 +283,7 @@
 
         function renderSessions(sessions) {
             const sessionsDiv = document.getElementById('user-sessions');
+            document.getElementById('session-count').textContent = sessions.length > 0 ? `(сесій: ${sessions.length})` : '';
             if (sessions.length > 0) {
                 const container = document.createElement('div');
                 container.className = 'sessions-table-container';
@@ -277,6 +291,7 @@
                 table.innerHTML = `
                     <thead>
                         <tr>
+                            <th>#</th>
                             <th>Дата</th>
                             <th>Тривалість</th>
                             <th>Правильних</th>
@@ -285,8 +300,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        ${sessions.map(session => `
+                        ${sessions.map((session, index) => `
                             <tr>
+                                <td>${index + 1}</td>
                                 <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
                                 <td>${Math.floor(session.duration / 60)}:${(session.duration % 60).toString().padStart(2, '0')}</td>
                                 <td>${session.correct_answers}</td>
@@ -423,6 +439,11 @@
         // Date navigation event listeners
         document.getElementById('prev-date').addEventListener('click', () => changeDate(-1));
         document.getElementById('next-date').addEventListener('click', () => changeDate(1));
+
+        // Go to simulator button
+        document.getElementById('go-simulator-btn').addEventListener('click', function() {
+            window.location.href = 'index.html';
+        });
 
         // Load users on page load
         loadUsers();

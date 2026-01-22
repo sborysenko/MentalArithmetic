@@ -126,12 +126,14 @@
             border-top: 1px solid #e2e8f0;
             text-align: center;
         }
-        .completed-rounds .btn-icon {
+        .completed-rounds .btn-group {
             position: absolute;
             right: 0;
             top: 50%;
             transform: translateY(-50%);
             margin-top: 7px;
+            display: flex;
+            gap: 5px;
         }
     </style>
 </head>
@@ -156,7 +158,10 @@
             <button id="start-btn">Почати раунд</button>
             <div class="completed-rounds">
                 Завершено раундів: <span id="start-completed-rounds">0</span>
-                <button id="switch-user-start-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+                <div class="btn-group">
+                    <button id="admin-start-btn" class="btn-icon" title="Адміністрування">&#x2699;</button>
+                    <button id="switch-user-start-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+                </div>
             </div>
         </div>
         <div id="game-screen" style="display:none;">
@@ -176,7 +181,10 @@
             <button id="restart-btn">Почати новий раунд</button>
             <div class="completed-rounds">
                 Завершено раундів: <span id="end-completed-rounds">0</span>
-                <button id="switch-user-end-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+                <div class="btn-group">
+                    <button id="admin-end-btn" class="btn-icon" title="Адміністрування">&#x2699;</button>
+                    <button id="switch-user-end-btn" class="btn-icon" title="Змінити користувача">&#x1F504;</button>
+                </div>
             </div>
         </div>
     </div>
@@ -450,6 +458,12 @@
         document.getElementById('restart-btn').addEventListener('click', startRound);
         document.getElementById('switch-user-start-btn').addEventListener('click', switchUser);
         document.getElementById('switch-user-end-btn').addEventListener('click', switchUser);
+        document.getElementById('admin-start-btn').addEventListener('click', function() {
+            window.location.href = 'admin.html';
+        });
+        document.getElementById('admin-end-btn').addEventListener('click', function() {
+            window.location.href = 'admin.html';
+        });
         document.getElementById('answer').addEventListener('keydown', function(event) {
             if (event.key === 'Enter') {
                 submitAnswer();
