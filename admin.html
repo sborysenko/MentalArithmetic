@@ -246,6 +246,7 @@
     </div>
     <div id="error-panel" class="error-panel"></div>
     <script>
+        const LAMBDA_URL = 'https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/';
         let users = [];
         let allSessions = [];
         let selectedDate = new Date();
@@ -288,6 +289,7 @@
                 const container = document.createElement('div');
                 container.className = 'sessions-table-container';
                 const table = document.createElement('table');
+                const sorted = [...sessions].sort((a, b) => b.round_date - a.round_date);
                 table.innerHTML = `
                     <thead>
                         <tr>
@@ -300,9 +302,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        ${sessions.map((session, index) => `
-                            <tr>
-                                <td>${index + 1}</td>
+                        ${sorted.map((session, index) => `
+                            <tr${session.in_progress ? ' style="background-color:#fff8e1;"' : ''}>
+                                <td>${index + 1}${session.in_progress ? ' <em style="color:#e65100;font-size:0.85em;">(в процесі)</em>' : ''}</td>
                                 <td>${new Date(session.round_date * 1000).toLocaleString('uk-UA', { hour12: false })}</td>
                                 <td>${Math.floor(session.duration / 60)}:${(session.duration % 60).toString().padStart(2, '0')}</td>
                                 <td>${session.correct_answers}</td>
@@ -330,7 +332,7 @@
 
         async function loadUsers() {
             try {
-                const response = await fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                const response = await fetch(LAMBDA_URL, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -389,7 +391,7 @@
             document.getElementById('selected-user-name').textContent = userName;
 
             try {
-                const response = await fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                const response = await fetch(LAMBDA_URL, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'

@@ -71,6 +71,13 @@ def end_round(data):
             'body': json.dumps({'error': 'Failed to store data'})
         }
 
+    session_table = dynamodb.Table('math_session')
+    try:
+        session_table.delete_item(Key={'user_id': user_id})
+        logger.info(f"Deleted math_session record for user {user_id}")
+    except Exception as e:
+        logger.error(f"Failed to delete math_session record: {e}")
+
     return {
         'statusCode': 200,
         'headers': {

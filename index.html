@@ -189,6 +189,7 @@
         </div>
     </div>
     <script>
+        const LAMBDA_URL = 'https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/';
         const operations = ['add', 'sub', 'mul', 'div'];
         const PROBLEMS_PER_ROUND = 100;
         let problems = [];
@@ -197,6 +198,7 @@
         let incorrect = 0;
         let incorrectList = [];
         let startTime;
+        let roundDate;
         let userName, userId;
         let completedRounds = 0;
         let usedProblems = new Set();
@@ -213,7 +215,7 @@
                 updateCompletedRoundsDisplay();
                 return;
             }
-            fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+            fetch(LAMBDA_URL, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -342,6 +344,7 @@
             incorrect = 0;
             incorrectList = [];
             startTime = Date.now();
+            roundDate = Math.floor(startTime / 1000);
             showProblem();
             document.getElementById('feedback').style.display = 'none';
             document.getElementById('start-screen').style.display = 'none';
@@ -381,6 +384,7 @@
             feedback.style.display = 'block';
             currentIndex++;
             if (currentIndex < PROBLEMS_PER_ROUND) {
+                sendEndTurn();
                 showProblem();
             } else {
                 endRound();
@@ -417,7 +421,7 @@
                     wrong_answers: incorrect,
                     wrong_answers_list: incorrectList
                 };
-                fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
+                fetch(LAMBDA_URL, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -441,13 +445,92 @@
         }
 
 
+        function sendEndTurn() {
+            if (!window.USER_ID) return;
+            const elapsed = Math.round((Date.now() - startTime) / 1000);
+            fetch(LAMBDA_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    operation: 'END_TURN',
+                    content: {
+                        user_id: window.USER_ID,
+                        round_date: roundDate,
+                        correct_answers: correct,
+                        duration: elapsed,
+                        wrong_answers: incorrect,
+                        wrong_answers_list: incorrectList
+                    }
+                })
+            }).catch(error => console.error('Failed to send END_TURN:', error));
+        }
+
+        function resumeSession(session) {
+            problems = [];
+            usedProblems.clear();
+            for (let i = 0; i < PROBLEMS_PER_ROUND; i++) {
+                let op = operations[Math.floor(Math.random() * 4)];
+                problems.push(generateProblem(op));
+            }
+            currentIndex = session.correct_answers + session.wrong_answers;
+            correct = session.correct_answers;
+            incorrect = session.wrong_answers;
+            incorrectList = session.wrong_answers_list;
+            roundDate = session.round_date;
+            startTime = Date.now() - session.duration * 1000;
+            loadCompletedRounds();
+            showProblem();
+            document.getElementById('feedback').style.display = 'none';
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            document.getElementById('end-screen').style.display = 'none';
+            document.getElementById('error-screen').style.display = 'none';
+            document.getElementById('answer').focus();
+        }
+
+        function performLogin(name, isAutoLogin) {
+            fetch(LAMBDA_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ operation: 'LOGIN', content: name })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Login failed');
+                return response.json();
+            })
+            .then(data => {
+                if (!data || !data.name || !data.id) throw new Error('Invalid login response');
+                localStorage.setItem('userName', data.name);
+                localStorage.setItem('userId', data.id);
+                document.cookie = `userName=${data.name}; path=/; max-age=31536000; SameSite=Lax`;
+                document.cookie = `userId=${data.id}; path=/; max-age=31536000; SameSite=Lax`;
+                window.USER_NAME = data.name;
+                window.USER_ID = data.id;
+                if (data.session) {
+                    resumeSession(data.session);
+                } else {
+                    loadCompletedRounds();
+                    showStartScreen();
+                }
+            })
+            .catch(error => {
+                console.error('Login failed:', error);
+                if (isAutoLogin) {
+                    loadCompletedRounds();
+                    showStartScreen();
+                } else {
+                    showErrorScreen();
+                }
+            });
+        }
+
         userName = localStorage.getItem('userName') || getCookie('userName');
         userId = localStorage.getItem('userId') || getCookie('userId');
         if (userName && userId) {
             window.USER_NAME = userName;
             window.USER_ID = userId;
-            loadCompletedRounds();
-            showStartScreen();
+            performLogin(userName, true);
         } else {
             updateCompletedRoundsDisplay();
             showLoginScreen();
@@ -473,39 +556,7 @@
         document.getElementById('login-btn').addEventListener('click', function() {
             const name = document.getElementById('user-name').value.trim();
             if (!name) return;
-            fetch('https://vdx3z4yxqg4icip24bo3rwdxzm0uyoci.lambda-url.us-east-1.on.aws/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    operation: "LOGIN",
-                    content: name
-                })
-            })
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Login failed');
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (!data || !data.name || !data.id) {
-                    throw new Error('Invalid login response');
-                }
-                localStorage.setItem('userName', data.name);
-                localStorage.setItem('userId', data.id);
-                document.cookie = `userName=${data.name}; path=/; max-age=31536000; SameSite=Lax`;
-                document.cookie = `userId=${data.id}; path=/; max-age=31536000; SameSite=Lax`;
-                window.USER_NAME = data.name;
-                window.USER_ID = data.id;
-                loadCompletedRounds();
-                showStartScreen();
-            })
-            .catch(error => {
-                console.error('Login failed:', error);
-                showErrorScreen();
-            });
+            performLogin(name, false);
         });
 
         document.getElementById('anonymous-btn').addEventListener('click', function() {

@@ -138,6 +138,20 @@ def user_details(inner_content):
                     'wrong_answers_list': json.loads(convert_decimals(item.get('wrong_answers_list', '[]')))
                 })
 
+        # Include in-progress session from math_session if present
+        session_table = dynamodb.Table('math_session')
+        in_progress_response = session_table.get_item(Key={'user_id': user_id})
+        if 'Item' in in_progress_response:
+            ip = in_progress_response['Item']
+            sessions.append({
+                'round_date': convert_decimals(ip.get('round_date')),
+                'duration': convert_decimals(ip.get('duration')),
+                'correct_answers': convert_decimals(ip.get('correct_answers')),
+                'wrong_answers': convert_decimals(ip.get('wrong_answers')),
+                'wrong_answers_list': json.loads(ip.get('wrong_answers_list', '[]')),
+                'in_progress': True
+            })
+
         user_details = {
             'user': user,
             'sessions': sessions
